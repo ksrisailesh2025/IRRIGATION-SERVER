@@ -1,0 +1,1353 @@
+{% raw %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AquaCtrl — Smart Garden Watering</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ── Design tokens — dark mode (default) ── */
+    :root {
+      --bg:          #0f172a;
+      --surface:     #1e293b;
+      --surface2:    #263347;
+      --border:      rgba(148,163,184,0.12);
+      --border-h:    rgba(52,211,153,0.32);
+      --accent:      #34d399;
+      --accent-dim:  rgba(52,211,153,0.1);
+      --blue:        #60a5fa;
+      --blue-dim:    rgba(96,165,250,0.1);
+      --amber:       #fbbf24;
+      --amber-dim:   rgba(251,191,36,0.1);
+      --rose:        #f87171;
+      --rose-dim:    rgba(248,113,113,0.1);
+      --violet:      #a78bfa;
+      --violet-dim:  rgba(167,139,250,0.1);
+      --text:        #f1f5f9;
+      --muted:       #94a3b8;
+      --faint:       rgba(148,163,184,0.15);
+      --shadow:      0 4px 24px rgba(0,0,0,0.4);
+      --shadow-sm:   0 2px 8px rgba(0,0,0,0.25);
+      --radius:      14px;
+      --radius-sm:   9px;
+    }
+
+    /* ── Design tokens — light mode ── */
+    html.light {
+      --bg:          #f0fdf4;
+      --surface:     #ffffff;
+      --surface2:    #f8fafc;
+      --border:      rgba(0,0,0,0.08);
+      --border-h:    rgba(5,150,105,0.3);
+      --accent:      #059669;
+      --accent-dim:  rgba(5,150,105,0.09);
+      --blue:        #3b82f6;
+      --blue-dim:    rgba(59,130,246,0.09);
+      --amber:       #d97706;
+      --amber-dim:   rgba(217,119,6,0.09);
+      --rose:        #dc2626;
+      --rose-dim:    rgba(220,38,38,0.09);
+      --violet:      #7c3aed;
+      --violet-dim:  rgba(124,58,237,0.09);
+      --text:        #111827;
+      --muted:       #6b7280;
+      --faint:       rgba(0,0,0,0.06);
+      --shadow:      0 4px 24px rgba(0,0,0,0.07);
+      --shadow-sm:   0 2px 8px rgba(0,0,0,0.05);
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      transition: background .35s, color .35s;
+    }
+
+    /* Soft ambient blobs — replaces matrix rain */
+    body::before {
+      content: '';
+      position: fixed; top: -25%; right: -15%;
+      width: 700px; height: 700px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(52,211,153,0.055) 0%, transparent 65%);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed; bottom: -20%; left: -12%;
+      width: 580px; height: 580px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(96,165,250,0.04) 0%, transparent 65%);
+      pointer-events: none; z-index: 0;
+    }
+    html.light body::before { background: radial-gradient(circle, rgba(5,150,105,0.06) 0%, transparent 65%); }
+    html.light body::after  { background: radial-gradient(circle, rgba(59,130,246,0.04) 0%, transparent 65%); }
+
+    #root { position: relative; z-index: 1; padding: 20px; max-width: 1700px; margin: 0 auto; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      transition: border-color .25s, box-shadow .25s, transform .25s;
+    }
+    .card:hover {
+      border-color: var(--border-h);
+      box-shadow: var(--shadow), 0 0 0 1px var(--border-h);
+      transform: translateY(-1px);
+    }
+    .card-title {
+      font-size: .8rem; font-weight: 600; color: var(--muted);
+      margin-bottom: 18px; display: flex; align-items: center; gap: 8px;
+    }
+    .card-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ── Grids ── */
+    .g4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 18px; margin-bottom: 18px; }
+    .g3 { display: grid; grid-template-columns: 1fr 1.15fr 1fr;  gap: 18px; margin-bottom: 18px; }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr;          gap: 18px; margin-bottom: 18px; }
+
+    /* ── Header ── */
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 18px 24px; margin-bottom: 20px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+    }
+    .logo { font-size: 1.65rem; font-weight: 700; color: var(--accent); letter-spacing: -.5px; }
+    .logo span { color: var(--blue); }
+    .logo-sub { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── Theme toggle ── */
+    .theme-toggle {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface2);
+      cursor: pointer; font-size: 1.05rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color .2s, background .2s; color: var(--text);
+    }
+    .theme-toggle:hover { border-color: var(--accent); background: var(--accent-dim); }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 20px;
+      font-size: .72rem; font-weight: 500; border: 1px solid;
+    }
+    .badge.online  { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); }
+    .badge.offline { border-color:var(--rose);   color:var(--rose);   background:var(--rose-dim);   }
+    .badge.wait    { border-color:var(--amber);  color:var(--amber);  background:var(--amber-dim);  }
+    .badge.info    { border-color:var(--blue);   color:var(--blue);   background:var(--blue-dim);   }
+
+    /* ── Pulse dot ── */
+    @keyframes softpulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+    .pdot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .pdot.g { background:var(--accent); animation:softpulse 2.4s ease infinite; }
+    .pdot.r { background:var(--rose); }
+    .pdot.o { background:var(--amber); animation:softpulse 1.8s ease infinite; }
+    .pdot.b { background:var(--blue);  animation:softpulse 1.3s ease infinite; }
+
+    /* ── Big number ── */
+    .bnum  { font-family:'JetBrains Mono',monospace; font-size:3rem; font-weight:600; line-height:1; }
+    .bunit { font-size:.95rem; color:var(--muted); }
+
+    /* ── Progress bar ── */
+    .pbar  { width:100%; height:4px; background:var(--faint); border-radius:2px; overflow:hidden; margin-top:10px; }
+    .pfill { height:100%; border-radius:2px; transition:width .6s ease; }
+
+    /* ── Divider ── */
+    .div { height:1px; background:var(--border); margin:14px 0; }
+
+    /* ── Stats ── */
+    .stat-lbl { font-size:.72rem; color:var(--muted); margin-bottom:3px; }
+    .stat-val  { font-family:'JetBrains Mono',monospace; font-size:1.2rem; font-weight:600; }
+    .cv { color:var(--accent); }
+    .cb { color:var(--blue); }
+    .cp { color:var(--violet); }
+    .cw { color:var(--amber); }
+    .cr { color:var(--rose); }
+
+    /* ── Water button ── */
+    @keyframes waterpulse {
+      0%   { box-shadow: 0 0 0 0 rgba(52,211,153,.45); }
+      70%  { box-shadow: 0 0 0 14px rgba(52,211,153,0); }
+      100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); }
+    }
+    .waterbtn {
+      width: 150px; height: 150px; border-radius: 50%; cursor: pointer;
+      border: 2.5px solid var(--accent); background: var(--accent-dim);
+      color: var(--accent);
+      font-family: 'Inter', sans-serif; font-size: .82rem; font-weight: 600;
+      box-shadow: var(--shadow-sm);
+      transition: all .25s;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    }
+    .waterbtn:hover:not(:disabled) {
+      background: rgba(52,211,153,.18);
+      transform: scale(1.05);
+      box-shadow: 0 0 0 8px var(--accent-dim), var(--shadow-sm);
+    }
+    .waterbtn:disabled { cursor: default; opacity: .85; }
+    .waterbtn.active {
+      border-color: var(--blue); color: var(--blue); background: var(--blue-dim);
+      animation: waterpulse 1.8s ease infinite;
+    }
+
+    .stopbtn {
+      padding: 9px 24px; border: 1.5px solid var(--rose); border-radius: var(--radius-sm);
+      background: var(--rose-dim); color: var(--rose);
+      font-size: .8rem; font-weight: 600; cursor: pointer; transition: all .2s;
+    }
+    .stopbtn:hover { background: rgba(248,113,113,.2); }
+
+    /* ── Gauge ── */
+    .gauge-wrap { display: flex; flex-direction: column; align-items: center; }
+
+    /* ── Timeline ── */
+    .timeline { position: relative; padding-left: 18px; }
+    .timeline::before {
+      content: ''; position: absolute; left: 5px; top: 6px; bottom: 6px;
+      width: 2px; border-radius: 1px;
+      background: linear-gradient(180deg, var(--accent), transparent);
+    }
+    .tl-item { position: relative; padding: 8px 0 8px 12px; font-size: .77rem; }
+    .tl-item::before {
+      content: ''; position: absolute; left: -14px; top: 14px;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); border: 2px solid var(--surface);
+    }
+    .tl-item.dim::before { background: var(--muted); }
+    .tl-time { color: var(--accent); display: block; font-size: .7rem; font-weight: 600; margin-bottom: 1px; }
+    .tl-desc { color: var(--muted); }
+
+    /* ── Log feed ── */
+    .logfeed {
+      font-family: 'JetBrains Mono', monospace; font-size: .72rem;
+      color: var(--muted); max-height: 200px; overflow-y: auto; line-height: 1.9;
+    }
+    .logfeed::-webkit-scrollbar { width: 3px; }
+    .logfeed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .log-ts  { color: var(--accent); margin-right: 7px; opacity: .65; }
+    .log-ok  { color: var(--accent); }
+    .log-err { color: var(--rose); }
+    .log-inf { color: var(--blue); }
+
+    /* ── Rule box ── */
+    .rule-box {
+      padding: 11px 14px; margin-bottom: 8px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      transition: all .25s;
+    }
+    .rule-box.hit { border-color: var(--accent); background: var(--accent-dim); }
+
+    /* ── Alert banners ── */
+    .alert {
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      border: 1px solid; font-size: .78rem; font-weight: 500; margin-top: 10px;
+    }
+    .alert.warn { border-color:var(--amber); color:var(--amber); background:var(--amber-dim); }
+    .alert.info { border-color:var(--blue);  color:var(--blue);  background:var(--blue-dim);  }
+    .alert.good { border-color:var(--accent);color:var(--accent);background:var(--accent-dim); }
+
+    /* ── Tag chips ── */
+    .tag {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 3px 10px; font-size: .72rem; color: var(--muted);
+    }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width:14px; height:14px; border:2px solid var(--faint); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
+
+    /* ── Water drop animation ── */
+    @keyframes dropfall { 0%{transform:translateY(-6px);opacity:0} 40%{opacity:1} 100%{transform:translateY(28px);opacity:0} }
+    .drop { display:inline-block; animation:dropfall 1.6s ease-in infinite; }
+    .drop:nth-child(2){animation-delay:.35s}
+    .drop:nth-child(3){animation-delay:.7s}
+
+    /* ── Slide-in ── */
+    @keyframes slidein { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    .ani { animation: slidein .4s ease forwards; }
+
+    /* ── Footer ── */
+    .footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 20px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface); font-size: .72rem; color: var(--muted);
+      margin-top: 18px; gap: 12px; box-shadow: var(--shadow-sm);
+    }
+
+    /* ── Responsive ── */
+    @media(max-width:1100px) { .g4{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:1fr 1fr} }
+    @media(max-width:720px)  { .g4,.g3,.g2{grid-template-columns:1fr} .logo{font-size:1.25rem} .bnum{font-size:2.1rem} }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ── WMO weather code → icon + label ── */
+function wmoInfo(code) {
+  if (code === 0)  return { icon: '☀️',  desc: 'Clear sky' };
+  if (code <= 3)   return { icon: '⛅',  desc: 'Partly cloudy' };
+  if (code <= 48)  return { icon: '🌫️', desc: 'Foggy' };
+  if (code <= 67)  return { icon: '🌧️', desc: 'Rain' };
+  if (code <= 77)  return { icon: '❄️',  desc: 'Snow' };
+  if (code <= 82)  return { icon: '🌦️', desc: 'Showers' };
+  if (code <= 99)  return { icon: '⛈️', desc: 'Thunderstorm' };
+  return                  { icon: '🌡️', desc: 'Unknown' };
+}
+
+function windDir(deg) {
+  return ['N','NE','E','SE','S','SW','W','NW'][Math.round(deg / 45) % 8];
+}
+
+/* ── SVG Arc Gauge ── */
+function ArcGauge({ value=0, min=0, max=50, label='', color='#34d399', textColor='#f1f5f9' }) {
+  const cx=90, cy=90, r=68, startDeg=148, sweep=244;
+  const pct = Math.max(0, Math.min(1, (value - min) / (max - min)));
+  const toXY = deg => {
+    const rad = deg * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  };
+  const arc = (s, e) => {
+    const [sx,sy] = toXY(s), [ex,ey] = toXY(e);
+    return `M${sx} ${sy} A${r} ${r} 0 ${(e-s)>180?1:0} 1 ${ex} ${ey}`;
+  };
+  const fillEnd = startDeg + sweep * pct;
+  const [nx, ny] = toXY(fillEnd);
+  return (
+    <svg width="180" height="180" viewBox="0 0 180 180">
+      <path d={arc(startDeg, startDeg+sweep)} fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="9" strokeLinecap="round"/>
+      {pct > 0 && <path d={arc(startDeg, fillEnd)} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round"/>}
+      {pct > 0 && <circle cx={nx} cy={ny} r="5" fill={color}/>}
+      <text x={cx} y={cy-6}  textAnchor="middle" fill={textColor} fontSize="26" fontFamily="JetBrains Mono" fontWeight="600">
+        {typeof value==='number' ? value.toFixed(1) : '—'}
+      </text>
+      <text x={cx} y={cy+14} textAnchor="middle" fill={color} fontSize="10" fontFamily="Inter">{label}</text>
+      <text x={cx} y={cy+30} textAnchor="middle" fill="rgba(148,163,184,0.45)" fontSize="9" fontFamily="Inter">{min} — {max}</text>
+    </svg>
+  );
+}
+
+/* ── SVG Ring Gauge ── */
+function RingGauge({ value=0, max=300, color='#60a5fa', textColor='#f1f5f9' }) {
+  const r=52, circ=2*Math.PI*r;
+  const dash = Math.max(0, Math.min(1, value/max)) * circ;
+  return (
+    <svg width="140" height="140" viewBox="0 0 140 140">
+      <circle cx="70" cy="70" r={r} fill="none" stroke="rgba(148,163,184,0.1)" strokeWidth="11"/>
+      <circle cx="70" cy="70" r={r} fill="none" stroke={color} strokeWidth="11"
+        strokeDasharray={`${dash} ${circ}`} strokeLinecap="round" transform="rotate(-90 70 70)"
+        style={{transition:'stroke-dasharray .55s ease'}}/>
+      <text x="70" y="66" textAnchor="middle" fill={textColor} fontSize="22" fontFamily="JetBrains Mono" fontWeight="600">{value}</text>
+      <text x="70" y="83" textAnchor="middle" fill={color} fontSize="9" fontFamily="Inter">seconds</text>
+    </svg>
+  );
+}
+
+/* ── Wind Rose ── */
+function WindRose({ deg=0, speed=0, color='#34d399' }) {
+  const r=38, cx=50, cy=50;
+  const rad = (deg - 90) * Math.PI / 180;
+  const ax = cx + r*Math.cos(rad), ay = cy + r*Math.sin(rad);
+  return (
+    <svg width="100" height="100" viewBox="0 0 100 100">
+      <circle cx={cx} cy={cy} r={r}       fill="none" stroke="rgba(148,163,184,0.15)" strokeWidth="1"/>
+      <circle cx={cx} cy={cy} r={r*0.55}  fill="none" stroke="rgba(148,163,184,0.08)" strokeWidth="1"/>
+      {['N','E','S','W'].map((d,i) => {
+        const a = i*90*Math.PI/180;
+        const tx = cx+(r+10)*Math.cos(a-Math.PI/2), ty = cy+(r+10)*Math.sin(a-Math.PI/2);
+        return <text key={d} x={tx} y={ty+4} textAnchor="middle" fill="rgba(148,163,184,0.5)" fontSize="8" fontFamily="Inter">{d}</text>;
+      })}
+      <line x1={cx} y1={cy} x2={ax} y2={ay} stroke={color} strokeWidth="2.5" strokeLinecap="round"/>
+      <circle cx={cx} cy={cy} r="3" fill={color}/>
+      <text x={cx} y={cy+56} textAnchor="middle" fill={color} fontSize="8" fontFamily="Inter">{speed} km/h</text>
+    </svg>
+  );
+}
+
+/* ── Live Clock ── */
+function LiveClock() {
+  const [t, setT] = useState(new Date());
+  useEffect(() => { const i = setInterval(() => setT(new Date()), 1000); return () => clearInterval(i); }, []);
+  return (
+    <div style={{textAlign:'right'}}>
+      <div style={{fontFamily:'JetBrains Mono',fontSize:'1.2rem',fontWeight:600,color:'var(--accent)'}}>
+        {t.toLocaleTimeString()}
+      </div>
+      <div style={{fontSize:'.7rem',color:'var(--muted)',marginTop:'1px'}}>
+        {t.toLocaleDateString(undefined, {weekday:'long',year:'numeric',month:'short',day:'numeric'})}
+      </div>
+    </div>
+  );
+}
+
+/* ── Activity Log ── */
+function LogFeed({ logs }) {
+  const ref = useRef();
+  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [logs]);
+  return (
+    <div className="logfeed" ref={ref}>
+      {logs.length === 0 && <div style={{color:'var(--muted)'}}>— waiting for events —</div>}
+      {logs.map((l, i) => (
+        <div key={i}>
+          <span className="log-ts">[{l.time}]</span>
+          <span className={`log-${l.type}`}>{l.msg}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── Countdown Ring ── */
+function CountdownRing({ seconds, total, color='#60a5fa', textColor='#f1f5f9' }) {
+  const pct = total > 0 ? seconds/total : 0;
+  const r=32, circ=2*Math.PI*r, dash=pct*circ;
+  return (
+    <svg width="80" height="80" viewBox="0 0 80 80">
+      <circle cx="40" cy="40" r={r} fill="none" stroke="rgba(148,163,184,0.1)" strokeWidth="6"/>
+      <circle cx="40" cy="40" r={r} fill="none" stroke={color} strokeWidth="6"
+        strokeDasharray={`${dash} ${circ}`} strokeLinecap="round" transform="rotate(-90 40 40)"
+        style={{transition:'stroke-dasharray .5s'}}/>
+      <text x="40" y="44" textAnchor="middle" fill={textColor} fontSize="14" fontFamily="JetBrains Mono" fontWeight="600">{seconds}</text>
+    </svg>
+  );
+}
+
+/* ════════════════════ MAIN APP ════════════════════ */
+function App() {
+  /* Theme — persisted to localStorage */
+  const [theme, setTheme] = useState(() => localStorage.getItem('aq-theme') || 'dark');
+  useEffect(() => {
+    document.documentElement.className = theme === 'light' ? 'light' : '';
+    localStorage.setItem('aq-theme', theme);
+  }, [theme]);
+  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark');
+
+  /* SVG colours that must change with theme (SVG doesn't cascade CSS vars) */
+  const svgText = theme === 'light' ? '#111827' : '#f1f5f9';
+  const accent  = theme === 'light' ? '#059669' : '#34d399';
+  const blue    = theme === 'light' ? '#3b82f6' : '#60a5fa';
+
+  /* Data state */
+  const [weather,    setWeather   ] = useState(null);
+  const [decision,   setDecision  ] = useState(null);
+  const [espStatus,  setEspStatus ] = useState(null);
+  const [history,    setHistory   ] = useState([]);
+  const [forecast,   setForecast  ] = useState([]);
+  const [loading,    setLoading   ] = useState(true);
+  const [watering,   setWatering  ] = useState(false);
+  const [countdown,  setCountdown ] = useState(0);
+  const [totalDur,   setTotalDur  ] = useState(0);
+  const [lastUpdate, setLastUpdate] = useState(null);
+  const [reqCount,   setReqCount  ] = useState(0);
+  const [logs, setLogs] = useState([{ time:'--:--:--', msg:'Connecting…', type:'inf' }]);
+  const [skipNext, setSkipNext] = useState(false);
+  const [settings, setSettings] = useState(null);
+  const [mode, setMode] = useState(() => localStorage.getItem('aquactrl-mode') || 'expert');
+  const [simpleDur, setSimpleDur] = useState(60);
+  const cdTimer = useRef(null);
+
+  function isRelayActive(status) {
+    const relay = status?.relay;
+    if (relay === 1 || relay === true) return true;
+    if (typeof relay === 'string') {
+      return relay.toLowerCase() === 'on' || relay === '1' || relay.toLowerCase() === 'active';
+    }
+    return false;
+  }
+
+  const addLog = useCallback((msg, type='inf') => {
+    const time = new Date().toLocaleTimeString();
+    setLogs(prev => [...prev.slice(-59), { time, msg, type }]);
+  }, []);
+
+  const fetchAll = useCallback(async () => {
+    setReqCount(c => c+1);
+    try {
+      const [w, d, s, h, f, sk, st] = await Promise.all([
+        fetch('/api/weather').then(r => r.json()),
+        fetch('/api/decision').then(r => r.json()),
+        fetch('/api/status').then(r => r.json()),
+        fetch('/api/history?limit=20').then(r => r.json()),
+        fetch('/api/forecast').then(r => r.json()),
+        fetch('/api/skip').then(r => r.json()),
+        fetch('/api/settings').then(r => r.json()),
+      ]);
+      setWeather(w); setDecision(d); setEspStatus(s);
+      setHistory(h); setForecast(f);
+      setSkipNext(sk?.skip_next ?? false);
+      setSettings(st);
+      const active = isRelayActive(s);
+      if (active) {
+        const remaining = Math.max(0, Number(s?.remaining) || 0);
+        const duration = Math.max(remaining, Number(s?.duration) || 0);
+        setWatering(true);
+        setCountdown(remaining);
+        setTotalDur(duration);
+      } else {
+        clearInterval(cdTimer.current);
+        setWatering(false);
+        setCountdown(0);
+        setTotalDur(0);
+      }
+      setLastUpdate(new Date()); setLoading(false);
+    } catch (e) {
+      addLog('Fetch error: ' + e.message, 'err');
+    }
+  }, [addLog]);
+
+  useEffect(() => {
+    fetchAll();
+    addLog('Dashboard connected', 'ok');
+    const t = setInterval(fetchAll, 5000);
+    return () => { clearInterval(t); clearInterval(cdTimer.current); };
+  }, []);
+
+  useEffect(() => {
+    clearInterval(cdTimer.current);
+    if (!watering) return;
+
+    cdTimer.current = setInterval(() => {
+      setCountdown(c => {
+        if (c <= 1) {
+          clearInterval(cdTimer.current);
+          setWatering(false);
+          addLog('Cycle complete', 'ok');
+          return 0;
+        }
+        return c - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(cdTimer.current);
+  }, [watering, addLog]);
+
+  async function handleWater() {
+    if (watering) return;
+    setWatering(true);
+    addLog('Starting manual watering…', 'ok');
+    try {
+      const r = await fetch('/api/water').then(r => r.json());
+      if (r.status === 'error' || r.status === 'blocked') {
+        addLog(`Blocked: ${r.reason}`, 'err');
+        setWatering(false);
+        return;
+      }
+      addLog(`Watering started · ${r.duration}s`, 'ok');
+      setTotalDur(r.duration); setCountdown(r.duration);
+    } catch (e) { addLog('Command failed', 'err'); setWatering(false); }
+    fetchAll();
+  }
+
+  async function handleStop() {
+    clearInterval(cdTimer.current);
+    setWatering(false); setCountdown(0); setTotalDur(0);
+    addLog('Watering stopped', 'inf');
+    await fetch('/api/stop').catch(() => {});
+    fetchAll();
+  }
+
+  async function handleForceWater(dur) {
+    if (watering) return;
+    const d = Math.max(10, Math.min(300, dur));
+    setWatering(true);
+    addLog(`Force-start: ${d}s (bypassing checks)`, 'ok');
+    try {
+      const r = await fetch(`/api/water/force?duration=${d}`).then(r => r.json());
+      if (r.status === 'error') {
+        addLog(`Failed: ${r.reason}`, 'err');
+        setWatering(false);
+        return;
+      }
+      addLog(`Watering: ${r.duration}s`, 'ok');
+      setTotalDur(r.duration); setCountdown(r.duration);
+    } catch (e) { addLog('Command failed', 'err'); setWatering(false); }
+    fetchAll();
+  }
+
+  async function handleSkipToggle() {
+    try {
+      const r = await fetch('/api/skip', { method: 'POST' }).then(r => r.json());
+      setSkipNext(r.skip_next);
+      addLog(r.message, r.skip_next ? 'inf' : 'ok');
+    } catch (e) { addLog('Skip toggle failed', 'err'); }
+  }
+
+  async function saveSettings(updates) {
+    try {
+      const r = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      }).then(r => r.json());
+      setSettings(r);
+      addLog(`Settings saved`, 'ok');
+      return r;
+    } catch (e) { addLog('Settings save failed', 'err'); }
+  }
+
+  async function saveSchedule(timeValue) {
+    if (!timeValue || !timeValue.includes(':')) return;
+    const [hour, minute] = timeValue.split(':').map(Number);
+    if (isNaN(hour) || isNaN(minute)) return;
+    await saveSettings({ watering_hour: hour, watering_minute: minute });
+  }
+
+  async function toggleWatchdog(enabled) {
+    await saveSettings({ watchdog_enabled: enabled });
+  }
+
+  function toggleMode() {
+    const next = mode === 'simple' ? 'expert' : 'simple';
+    setMode(next);
+    localStorage.setItem('aquactrl-mode', next);
+  }
+
+  function scheduleTimeValue() {
+    if (!settings) return '06:00';
+    const h = String(settings.watering_hour ?? 6).padStart(2, '0');
+    const m = String(settings.watering_minute ?? 0).padStart(2, '0');
+    return `${h}:${m}`;
+  }
+
+  /* Derived values */
+  const wInfo    = weather ? wmoInfo(weather.weathercode) : null;
+  const temp     = weather?.temperature ?? null;
+  const tempClr  = temp === null ? accent : temp > 35 ? 'var(--rose)' : temp > 30 ? 'var(--amber)' : accent;
+  const espOnline = espStatus !== null && espStatus.relay !== 'unreachable';
+  const relayOn   = isRelayActive(espStatus);
+
+  function nextWatering() {
+    const now=new Date(), next=new Date();
+    next.setHours(6,0,0,0);
+    if (next <= now) next.setDate(next.getDate()+1);
+    const diff = Math.floor((next-now)/1000);
+    return `${Math.floor(diff/3600)}h ${Math.floor((diff%3600)/60)}m`;
+  }
+
+  return (
+    <div>
+
+      {/* ═══ HEADER ═══ */}
+      <div className="header ani">
+        <div>
+          <div className="logo">Aqua<span>Ctrl</span></div>
+          <div className="logo-sub">Smart garden watering · Jetson Orin Nano</div>
+        </div>
+        <div style={{display:'flex',alignItems:'center',gap:'12px',flexWrap:'wrap'}}>
+          <span className={`badge ${loading?'wait':'online'}`}>
+            <span className={`pdot ${loading?'o':'g'}`}/> {loading?'Connecting':'Online'}
+          </span>
+          <span className={`badge ${!espStatus?'wait':espOnline?'online':'offline'}`}>
+            <span className={`pdot ${!espStatus?'o':espOnline?'g':'r'}`}/>
+            {!espStatus ? 'ESP …' : espOnline ? 'ESP connected' : 'ESP offline'}
+          </span>
+          {watering && (
+            <span className="badge info"><span className="pdot b"/> Watering now</span>
+          )}
+          {decision?.weather_stale && (
+            <span className="badge wait"><span className="pdot o"/> Weather cached</span>
+          )}
+          <LiveClock/>
+          <button onClick={toggleMode} style={{
+            padding:'6px 14px',border:'1px solid var(--border)',borderRadius:'999px',
+            background:'var(--surface2)',color:'var(--muted)',cursor:'pointer',fontSize:'.78rem',
+          }} title="Switch view mode">
+            {mode === 'simple' ? '⚙️ Expert' : '🌿 Simple'}
+          </button>
+          <button className="theme-toggle" onClick={toggleTheme} title={theme==='dark'?'Switch to light mode':'Switch to dark mode'}>
+            {theme === 'dark' ? '☀️' : '🌙'}
+          </button>
+        </div>
+      </div>
+
+      {/* ═══ SIMPLE MODE VIEW ═══ */}
+      {mode === 'simple' && (
+        <div style={{maxWidth:'520px',margin:'0 auto',paddingBottom:'24px'}}>
+          <div className="card ani" style={{textAlign:'center'}}>
+            <div className="card-title" style={{textAlign:'left',marginBottom:'20px'}}>🌱 AquaCtrl</div>
+
+            {/* Status pill */}
+            <div style={{
+              display:'inline-flex',alignItems:'center',gap:'8px',
+              padding:'8px 18px',borderRadius:'999px',marginBottom:'20px',
+              background:watering?'var(--blue-dim)':espOnline?'var(--accent-dim)':'var(--rose-dim)',
+              border:`1px solid ${watering?'rgba(96,165,250,.3)':espOnline?'rgba(52,211,153,.3)':'rgba(248,113,113,.3)'}`,
+              color:watering?'var(--blue)':espOnline?'var(--accent)':'var(--rose)',
+              fontWeight:600,fontSize:'.9rem',
+            }}>
+              <span style={{width:8,height:8,borderRadius:'50%',background:'currentColor',display:'inline-block'}}/>
+              {watering ? `Watering — ${countdown}s left` : espOnline ? 'Ready' : 'ESP offline'}
+            </div>
+
+            {/* Big temp + duration */}
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'20px'}}>
+              <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'16px',border:'1px solid var(--border)'}}>
+                <div style={{fontSize:'.72rem',color:'var(--muted)',marginBottom:'6px'}}>TEMPERATURE</div>
+                <div style={{fontFamily:'JetBrains Mono',fontSize:'2rem',fontWeight:700,color:tempClr}}>
+                  {temp !== null ? `${temp.toFixed(1)}°` : '—'}
+                </div>
+              </div>
+              <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'16px',border:'1px solid var(--border)'}}>
+                <div style={{fontSize:'.72rem',color:'var(--muted)',marginBottom:'6px'}}>NEXT CYCLE</div>
+                <div style={{fontFamily:'JetBrains Mono',fontSize:'2rem',fontWeight:700,color:'var(--blue)'}}>
+                  {decision?.duration ? `${decision.duration}s` : '—'}
+                </div>
+              </div>
+            </div>
+
+            {/* Duration slider */}
+            <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'16px',border:'1px solid var(--border)',marginBottom:'16px',textAlign:'left'}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'10px'}}>
+                <div style={{fontSize:'.72rem',color:'var(--muted)'}}>DURATION</div>
+                <div style={{fontFamily:'JetBrains Mono',fontSize:'1.25rem',fontWeight:700,color:'var(--blue)'}}>{simpleDur}s</div>
+              </div>
+              <input type="range" min={10} max={300} step={5} value={simpleDur}
+                onInput={e => setSimpleDur(Number(e.target.value))}
+                onChange={e => setSimpleDur(Number(e.target.value))}
+                style={{width:'100%',accentColor:'var(--blue)',cursor:'pointer'}}
+              />
+              <div style={{display:'flex',justifyContent:'space-between',fontSize:'.68rem',color:'var(--muted)',marginTop:'4px'}}>
+                <span>10s</span><span>1 min</span><span>2 min</span><span>5 min</span>
+              </div>
+            </div>
+
+            {/* Force Water + Stop */}
+            <div style={{display:'flex',gap:'12px',justifyContent:'center',marginBottom:'20px'}}>
+              <button className="waterbtn" onClick={() => handleForceWater(simpleDur)} disabled={watering}
+                style={watering?{borderColor:'var(--blue)',color:'var(--blue)',background:'var(--blue-dim)'}:{}}>
+                {watering ? <><div className="drop">💧</div><div className="drop">💧</div></> : <>💧<div>Water now</div></>}
+              </button>
+              <button className="stopbtn" onClick={handleStop} disabled={!watering}>Stop</button>
+            </div>
+            <div style={{fontSize:'.7rem',color:'var(--muted)',marginBottom:'16px'}}>
+              Direct control — bypasses rain, cooldown, and soil checks
+            </div>
+
+            {/* Schedule editor */}
+            <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'14px',border:'1px solid var(--border)',textAlign:'left'}}>
+              <div style={{fontSize:'.72rem',color:'var(--muted)',marginBottom:'8px'}}>DAILY SCHEDULE</div>
+              <div style={{display:'flex',gap:'8px',alignItems:'center'}}>
+                <input type="time" defaultValue={scheduleTimeValue()} step="60"
+                  id="simple-time-input"
+                  style={{
+                    flex:1,padding:'8px 10px',border:'1px solid var(--border)',borderRadius:'8px',
+                    background:'var(--surface)',color:'var(--text)',fontFamily:'JetBrains Mono',fontSize:'.9rem',
+                  }}
+                />
+                <button onClick={() => saveSchedule(document.getElementById('simple-time-input').value)}
+                  style={{
+                    padding:'8px 14px',border:'1px solid rgba(52,211,153,.3)',borderRadius:'8px',
+                    background:'var(--accent-dim)',color:'var(--accent)',fontWeight:600,cursor:'pointer',fontSize:'.82rem',
+                  }}>Save</button>
+              </div>
+              <div style={{fontSize:'.7rem',color:'var(--muted)',marginTop:'6px'}}>
+                Current: {scheduleTimeValue()} daily · Changes take effect immediately
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══ EXPERT MODE — everything below only shown in expert mode ═══ */}
+      {mode === 'expert' && <>
+
+      {/* ═══ TOP ROW — 4 stat cards ═══ */}
+      <div className="g4">
+
+        {/* Temperature */}
+        <div className="card ani">
+          <div className="card-title">🌡️ Temperature</div>
+          <div style={{display:'flex',alignItems:'baseline',gap:'5px',marginBottom:'6px'}}>
+            <span className="bnum" style={{color:tempClr}}>{temp!==null?temp.toFixed(1):'—'}</span>
+            <span className="bunit">°C</span>
+          </div>
+          <div className="pbar">
+            <div className="pfill" style={{width:temp!==null?`${Math.min(100,(temp/50)*100)}%`:'0%', background:tempClr}}/>
+          </div>
+          <div style={{fontSize:'.73rem',color:'var(--muted)',marginTop:'10px'}}>
+            {temp === null       ? 'Fetching weather…'
+              : temp > 35        ? '⚠️ Hot — extra watering time'
+              : temp > 30        ? '☀️ Warm — slightly longer cycle'
+              : '✓ Normal conditions'}
+          </div>
+        </div>
+
+        {/* Planned duration */}
+        <div className="card ani">
+          <div className="card-title">⏱️ Planned Duration</div>
+          <div style={{display:'flex',alignItems:'baseline',gap:'5px',marginBottom:'6px'}}>
+            <span className="bnum" style={{color:'var(--blue)'}}>{decision?.duration??'—'}</span>
+            <span className="bunit">sec</span>
+          </div>
+          <div className="pbar">
+            <div className="pfill" style={{width:decision?`${(decision.duration/300)*100}%`:'0%', background:'var(--blue)'}}/>
+          </div>
+          <div style={{fontSize:'.73rem',color:'var(--muted)',marginTop:'10px'}}>
+            {decision ? `${Math.round((decision.duration/300)*100)}% of 300s maximum` : 'Waiting for weather…'}
+          </div>
+          {decision?.skip && (
+            <div className="alert warn">⚠️ Skip active — {decision.skip_reason}</div>
+          )}
+          {decision?.cooldown && (
+            <div className="alert info">⏳ Cooldown — {Math.ceil(decision.cooldown_remaining/60)} min left</div>
+          )}
+        </div>
+
+        {/* Relay status */}
+        <div className="card ani">
+          <div className="card-title">💡 Relay Status</div>
+          <div style={{display:'flex',alignItems:'center',gap:'12px',marginBottom:'10px'}}>
+            <span className={`pdot ${!espStatus?'o':espOnline?relayOn?'g':'r':'r'}`} style={{width:'14px',height:'14px'}}/>
+            <span style={{fontFamily:'JetBrains Mono',fontSize:'1.3rem',fontWeight:600,
+              color:!espStatus?'var(--amber)':espOnline?'var(--accent)':'var(--rose)'}}>
+              {!espStatus       ? 'Standby'
+                : !espOnline    ? 'Unreachable'
+                : relayOn       ? 'Active'
+                : 'Idle'}
+            </span>
+          </div>
+          <div className="div"/>
+          <div style={{fontSize:'.7rem',color:'var(--muted)',wordBreak:'break-all',fontFamily:'JetBrains Mono'}}>
+            {espStatus ? JSON.stringify(espStatus) : 'Connecting to ESP8266…'}
+          </div>
+        </div>
+
+        {/* Next scheduled run */}
+        <div className="card ani">
+          <div className="card-title">🕕 Next Watering</div>
+          <div style={{fontFamily:'JetBrains Mono',fontSize:'1.9rem',fontWeight:600,color:'var(--amber)',marginBottom:'8px'}}>
+            {nextWatering()}
+          </div>
+          <div className="div"/>
+          <div style={{fontSize:'.73rem',color:'var(--muted)',lineHeight:1.8}}>
+            <div>Runs daily at 6:00 AM</div>
+            <div>Duration adjusts to temperature</div>
+            <div>Skips if rain expected</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ MIDDLE ROW ═══ */}
+      <div className="g3">
+
+        {/* Weather card */}
+        <div className="card ani">
+          <div className="card-title">🌦️ Weather</div>
+          <div style={{display:'flex',alignItems:'center',gap:'16px',marginBottom:'16px'}}>
+            <div style={{fontSize:'3rem',lineHeight:1}}>{wInfo ? wInfo.icon : '⏳'}</div>
+            <div>
+              <div style={{fontSize:'1.05rem',fontWeight:600}}>{wInfo ? wInfo.desc : '...'}</div>
+              <div style={{fontSize:'.73rem',color:'var(--muted)',marginTop:'3px'}}>WMO code {weather?.weathercode ?? '—'}</div>
+            </div>
+          </div>
+
+          <div className="gauge-wrap">
+            <ArcGauge value={temp??0} min={0} max={50} label="°C" color={tempClr} textColor={svgText}/>
+          </div>
+
+          <div className="div"/>
+
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'14px',alignItems:'center'}}>
+            <div>
+              <div className="stat-lbl">Wind speed</div>
+              <div className="stat-val cb">{weather ? weather.windspeed.toFixed(1) : '—'} <span style={{fontSize:'.85rem'}}>km/h</span></div>
+              <div className="stat-lbl" style={{marginTop:'10px'}}>Direction</div>
+              <div className="stat-val cv">{weather ? windDir(weather.winddirection) : '—'}</div>
+            </div>
+            <WindRose deg={weather?.winddirection??0} speed={weather ? weather.windspeed.toFixed(1) : '0'} color={accent}/>
+          </div>
+
+          <div className="div"/>
+          <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
+            <span className="tag">Open-Meteo</span>
+            <span className="tag">No API key</span>
+            <span className="tag">Real-time</span>
+          </div>
+        </div>
+
+        {/* Control panel */}
+        <div className="card ani" style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'16px'}}>
+          <div className="card-title" style={{alignSelf:'stretch'}}>🚿 Water Control</div>
+
+          {watering && countdown > 0 && (
+            <div style={{textAlign:'center'}}>
+              <div style={{fontSize:'.75rem',color:'var(--blue)',fontWeight:600,marginBottom:'8px'}}>Cycle in progress</div>
+              <div style={{display:'flex',alignItems:'center',gap:'16px',justifyContent:'center'}}>
+                <CountdownRing seconds={countdown} total={totalDur} color={blue} textColor={svgText}/>
+                <div>
+                  <div style={{fontFamily:'JetBrains Mono',fontSize:'1.8rem',fontWeight:700,color:'var(--blue)'}}>{countdown}s</div>
+                  <div style={{fontSize:'.72rem',color:'var(--muted)'}}>remaining</div>
+                  <div style={{fontSize:'.7rem',color:'var(--muted)',marginTop:'2px'}}>of {totalDur}s total</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <button className={`waterbtn ${watering?'active':''}`} onClick={handleWater} disabled={watering}>
+            {watering ? (
+              <>
+                <div><span className="drop">💧</span><span className="drop">💧</span><span className="drop">💧</span></div>
+                <div style={{marginTop:'4px'}}>Watering…</div>
+              </>
+            ) : (
+              <>
+                <div style={{fontSize:'2rem'}}>💧</div>
+                <div>Water now</div>
+                <div style={{fontSize:'.68rem',color:'var(--muted)'}}>tap to trigger</div>
+              </>
+            )}
+          </button>
+
+          {watering && <button className="stopbtn" onClick={handleStop}>Stop watering</button>}
+
+          <div className="div" style={{width:'100%'}}/>
+          <div style={{fontSize:'.72rem',color:'var(--muted)',marginBottom:'2px'}}>Scheduled duration</div>
+          <RingGauge value={decision?.duration??0} max={300} color={blue} textColor={svgText}/>
+          <div className="div" style={{width:'100%'}}/>
+
+          <div style={{width:'100%',display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px',textAlign:'center'}}>
+            <div>
+              <div className="stat-lbl">API calls</div>
+              <div className="stat-val cb" style={{fontSize:'1rem'}}>{reqCount}</div>
+            </div>
+            <div>
+              <div className="stat-lbl">Last sync</div>
+              <div style={{fontFamily:'JetBrains Mono',fontSize:'.78rem',color:'var(--muted)'}}>
+                {lastUpdate ? lastUpdate.toLocaleTimeString() : '—'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right column: decision engine + schedule */}
+        <div style={{display:'flex',flexDirection:'column',gap:'18px'}}>
+
+          <div className="card ani">
+            <div className="card-title">🧠 How duration is calculated</div>
+            <div style={{fontSize:'.73rem',color:'var(--muted)',marginBottom:'12px'}}>Temperature drives watering time</div>
+            {[
+              { label:'Hot day  (> 35 °C)', out:'120s', hit: temp!==null && temp>35     },
+              { label:'Warm day (> 30 °C)', out:'90s',  hit: temp!==null && temp>30 && temp<=35 },
+              { label:'Normal   (≤ 30 °C)', out:'60s',  hit: temp!==null && temp<=30    },
+            ].map((r, i) => (
+              <div key={i} className={`rule-box${r.hit?' hit':''}`}>
+                <div style={{fontSize:'.78rem',color:r.hit?'var(--accent)':'var(--muted)'}}>{r.label}</div>
+                <div style={{fontFamily:'JetBrains Mono',fontSize:'.9rem',fontWeight:600,
+                  color:r.hit?'var(--accent)':'var(--faint)'}}>{r.out}</div>
+              </div>
+            ))}
+            <div className="div"/>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:'.73rem'}}>
+              <span style={{color:'var(--muted)'}}>Hard cap</span>
+              <span style={{fontFamily:'JetBrains Mono',color:'var(--accent)'}}>300s</span>
+            </div>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:'.73rem',marginTop:'5px'}}>
+              <span style={{color:'var(--muted)'}}>Today's output</span>
+              <span style={{fontFamily:'JetBrains Mono',color:'var(--blue)'}}>{decision?.duration??'—'}s</span>
+            </div>
+          </div>
+
+          <div className="card ani">
+            <div className="card-title">📅 Schedule</div>
+            <div className="timeline">
+              <div className="tl-item">
+                <span className="tl-time">06:00 — Daily</span>
+                <span className="tl-desc">Auto watering · weather-adaptive</span>
+              </div>
+              <div className="tl-item dim">
+                <span className="tl-time">On demand</span>
+                <span className="tl-desc">Manual trigger from dashboard</span>
+              </div>
+              <div className="tl-item dim">
+                <span className="tl-time">Future</span>
+                <span className="tl-desc">Soil sensor integration</span>
+              </div>
+            </div>
+            <div className="div"/>
+            <div style={{fontSize:'.73rem',color:'var(--muted)'}}>
+              Next run in <span style={{color:'var(--accent)',fontWeight:600}}>{nextWatering()}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ BOTTOM ROW ═══ */}
+      <div className="g2">
+
+        {/* System info */}
+        <div className="card ani">
+          <div className="card-title">📡 System Info</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:'16px',marginBottom:'14px'}}>
+            {[
+              { lbl:'Server',   val:'Online',          cls:'cv'   },
+              { lbl:'Refresh',  val:'every 5s',         cls:'cb'   },
+              { lbl:'Requests', val:reqCount,            cls:'cp'   },
+              { lbl:'Platform', val:'Jetson Orin Nano',  cls:''     },
+              { lbl:'Weather',  val:'Open-Meteo',        cls:'cv'   },
+              { lbl:'Protocol', val:'HTTP REST',         cls:'cb'   },
+            ].map((s, i) => (
+              <div key={i}>
+                <div className="stat-lbl">{s.lbl}</div>
+                <div className={`stat-val ${s.cls}`} style={{fontSize:s.cls?'1.05rem':'.82rem',color:s.cls?undefined:'var(--muted)'}}>
+                  {s.val}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="div"/>
+          <div style={{fontSize:'.73rem',color:'var(--muted)',lineHeight:1.9}}>
+            <div>FastAPI + Uvicorn · Python 3.10</div>
+            <div>APScheduler background cron engine</div>
+            <div>Jinja2 + React 18 (CDN, no build step)</div>
+            <div>Open-Meteo weather API · no key needed</div>
+            <div>ESP8266 ↔ HTTP REST ↔ relay → valve</div>
+          </div>
+          <div className="div"/>
+          <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
+            {['FastAPI','Uvicorn','APScheduler','React 18','ESP8266','SQLite'].map(t => (
+              <span key={t} className="tag">{t}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* Activity log */}
+        <div className="card ani">
+          <div className="card-title">📋 Activity Log</div>
+          <LogFeed logs={logs}/>
+          <div className="div"/>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:'.72rem',color:'var(--muted)'}}>
+            <span>Last {logs.length} events (max 60)</span>
+            {loading ? <span className="spinner"/> : <span style={{color:'var(--accent)'}}>● Live</span>}
+            <span>{lastUpdate ? `sync ${lastUpdate.toLocaleTimeString()}` : '—'}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ RAIN FORECAST + HISTORY ROW ═══ */}
+      <div className="g2" style={{marginBottom:'18px'}}>
+
+        {/* Rain forecast */}
+        <div className="card ani">
+          <div className="card-title">🌧️ Rain Forecast — Next 12h</div>
+
+          {decision && (
+            <div className={`alert ${decision.skip?'warn':'good'}`} style={{marginBottom:'14px',marginTop:0,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <div>
+                <div style={{fontWeight:600}}>
+                  {decision.skip ? '⚠️ Watering will be skipped' : '✅ Clear to water'}
+                </div>
+                <div style={{fontSize:'.72rem',marginTop:'2px',opacity:.85}}>
+                  {decision.skip ? decision.skip_reason : 'No significant rain expected'}
+                </div>
+              </div>
+              <div style={{fontFamily:'JetBrains Mono',fontSize:'1.1rem',fontWeight:600,textAlign:'right'}}>
+                {decision.rain_mm?.toFixed(1)??'—'}mm
+              </div>
+            </div>
+          )}
+
+          {/* Hourly bar chart */}
+          <div style={{display:'flex',alignItems:'flex-end',gap:'3px',height:'64px',marginBottom:'10px'}}>
+            {forecast.slice(0,12).map((h, i) => {
+              const pct = Math.min(1, h.precip_mm / 5);
+              return (
+                <div key={i} title={`${h.time}: ${h.precip_mm}mm`}
+                  style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'flex-end',gap:'2px'}}>
+                  <div style={{
+                    width:'100%',borderRadius:'3px 3px 0 0',
+                    background:`rgba(96,165,250,${0.2 + pct*0.8})`,
+                    height:`${Math.max(3, pct*56)}px`,
+                    transition:'height .4s ease',
+                  }}/>
+                  <div style={{fontSize:'.44rem',color:'var(--muted)',textAlign:'center'}}>
+                    {h.time ? h.time.split('T')[1]?.slice(0,5) : ''}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="div"/>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:'10px'}}>
+            <div>
+              <div className="stat-lbl">Total rain</div>
+              <div className="stat-val cb" style={{fontSize:'1rem'}}>{decision?.rain_mm?.toFixed(1)??'—'}mm</div>
+            </div>
+            <div>
+              <div className="stat-lbl">Peak chance</div>
+              <div className="stat-val cw" style={{fontSize:'1rem'}}>{decision?.rain_prob??'—'}%</div>
+            </div>
+            <div>
+              <div className="stat-lbl">Skip watering?</div>
+              <div style={{fontFamily:'JetBrains Mono',fontSize:'1rem',fontWeight:600,
+                color:decision?.skip?'var(--amber)':'var(--accent)'}}>
+                {decision===null ? '—' : decision.skip ? 'Yes' : 'No'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Watering history */}
+        <div className="card ani">
+          <div className="card-title">📜 Watering History</div>
+          <div style={{overflowX:'auto'}}>
+            <table style={{width:'100%',borderCollapse:'collapse',fontSize:'.72rem'}}>
+              <thead>
+                <tr style={{color:'var(--muted)',borderBottom:'1px solid var(--border)'}}>
+                  <th style={{padding:'5px 8px',textAlign:'left',fontWeight:600,fontSize:'.68rem'}}>Time</th>
+                  <th style={{padding:'5px 8px',textAlign:'left',fontWeight:600,fontSize:'.68rem'}}>Trigger</th>
+                  <th style={{padding:'5px 8px',textAlign:'right',fontWeight:600,fontSize:'.68rem'}}>Temp</th>
+                  <th style={{padding:'5px 8px',textAlign:'right',fontWeight:600,fontSize:'.68rem'}}>Duration</th>
+                  <th style={{padding:'5px 8px',textAlign:'center',fontWeight:600,fontSize:'.68rem'}}>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.length===0 && (
+                  <tr><td colSpan="5" style={{padding:'20px',textAlign:'center',color:'var(--muted)'}}>No events recorded yet</td></tr>
+                )}
+                {history.map((e, i) => (
+                  <tr key={e.id} style={{borderBottom:'1px solid var(--border)',background:i%2===0?'transparent':'var(--faint)'}}>
+                    <td style={{padding:'6px 8px',color:'var(--muted)',fontFamily:'JetBrains Mono',fontSize:'.68rem'}}>
+                      {e.ts ? e.ts.replace('T',' ').slice(0,16) : '—'}
+                    </td>
+                    <td style={{padding:'6px 8px'}}>
+                      <span style={{padding:'2px 8px',borderRadius:'5px',fontSize:'.65rem',fontWeight:500,
+                        background:e.trigger==='manual'?'var(--violet-dim)':'var(--accent-dim)',
+                        color:e.trigger==='manual'?'var(--violet)':'var(--accent)',
+                        border:`1px solid ${e.trigger==='manual'?'rgba(167,139,250,0.25)':'rgba(52,211,153,0.25)'}`}}>
+                        {e.trigger}
+                      </span>
+                    </td>
+                    <td style={{padding:'6px 8px',textAlign:'right',fontFamily:'JetBrains Mono',color:'var(--text)'}}>
+                      {e.temp!=null ? `${e.temp.toFixed(1)}°C` : '—'}
+                    </td>
+                    <td style={{padding:'6px 8px',textAlign:'right',fontFamily:'JetBrains Mono',color:'var(--blue)'}}>
+                      {e.skipped ? '—' : e.duration!=null ? `${e.duration}s` : '—'}
+                    </td>
+                    <td style={{padding:'6px 8px',textAlign:'center'}}>
+                      {e.skipped ? (
+                        <span style={{color:'var(--amber)',fontSize:'.65rem',fontWeight:500}}>skipped</span>
+                      ) : e.esp_ok ? (
+                        <span style={{color:'var(--accent)',fontSize:'.65rem',fontWeight:500}}>✓ done</span>
+                      ) : (
+                        <span style={{color:'var(--rose)',fontSize:'.65rem',fontWeight:500}}>✗ failed</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="div"/>
+          <div style={{fontSize:'.72rem',color:'var(--muted)'}}>
+            Last {history.length} events · Saved in SQLite across restarts
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ SOIL MOISTURE + SKIP CONTROL ═══ */}
+      <div className="g2" style={{marginBottom:'18px'}}>
+
+        {/* Soil moisture card */}
+        <div className="card ani">
+          <div className="card-title">🌱 Soil Moisture Model</div>
+          {(() => {
+            const soil = decision?.soil;
+            if (!soil) return <div style={{color:'var(--muted)',fontSize:'.82rem'}}>Loading soil data…</div>;
+            const pct = soil.moisture_pct ?? 0;
+            const barColor = pct < 30 ? 'var(--rose)' : pct < 50 ? 'var(--amber)' : accent;
+            const srcLabels = { 'open-meteo': '🌐 Open-Meteo FAO ET₀', hargreaves: '📐 Hargreaves-Samani', 'default': '⚡ Default 3mm/day' };
+            return (
+              <>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'14px'}}>
+                  <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
+                    background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'16px',border:'1px solid var(--border)'}}>
+                    <div style={{fontFamily:'JetBrains Mono',fontSize:'2.6rem',fontWeight:600,color:barColor,lineHeight:1}}>
+                      {pct.toFixed(0)}<span style={{fontSize:'1.1rem',color:'var(--muted)'}}>%</span>
+                    </div>
+                    <div style={{fontSize:'.72rem',color:'var(--muted)',marginTop:'4px'}}>of field capacity</div>
+                    <div style={{width:'100%',height:'6px',background:'var(--faint)',borderRadius:'3px',marginTop:'10px',overflow:'hidden'}}>
+                      <div style={{height:'100%',width:`${pct}%`,borderRadius:'3px',background:barColor,transition:'width .5s ease'}}/>
+                    </div>
+                    <div style={{display:'flex',justifyContent:'space-between',width:'100%',fontSize:'.65rem',color:'var(--muted)',marginTop:'4px'}}>
+                      <span>0mm</span><span>{soil.field_capacity_mm}mm FC</span>
+                    </div>
+                  </div>
+                  <div style={{display:'grid',gridTemplateColumns:'1fr',gap:'8px'}}>
+                    <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'10px 12px',border:'1px solid var(--border)'}}>
+                      <div className="stat-lbl">ET₀ today</div>
+                      <div className="stat-val cb">{soil.et0_mm?.toFixed(1)??'—'}<span style={{fontSize:'.75rem',color:'var(--muted)',marginLeft:'3px'}}>mm/day</span></div>
+                    </div>
+                    <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'10px 12px',border:'1px solid var(--border)'}}>
+                      <div className="stat-lbl">Deficit</div>
+                      <div className="stat-val" style={{color:soil.deficit_mm>10?'var(--rose)':accent}}>
+                        {soil.deficit_mm?.toFixed(1)??'—'}<span style={{fontSize:'.75rem',color:'var(--muted)',marginLeft:'3px'}}>mm</span>
+                      </div>
+                    </div>
+                    <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'10px 12px',border:'1px solid var(--border)'}}>
+                      <div className="stat-lbl">Rain today</div>
+                      <div className="stat-val cp">{soil.rain_today_mm?.toFixed(1)??'—'}<span style={{fontSize:'.75rem',color:'var(--muted)',marginLeft:'3px'}}>mm</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`alert ${soil.should_irrigate ? 'warn' : 'good'}`} style={{marginBottom:'10px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                  <div>
+                    <div style={{fontWeight:600}}>{soil.should_irrigate ? '💧 Irrigation needed' : '✅ Soil has enough moisture'}</div>
+                    <div style={{fontSize:'.72rem',opacity:.85,marginTop:'2px'}}>
+                      {soil.should_irrigate
+                        ? `Recommended cycle: ${soil.recommended_s}s to fill ${soil.deficit_mm?.toFixed(1)}mm deficit`
+                        : `Moisture ${pct.toFixed(0)}% — above 50% threshold`}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{fontSize:'.7rem',color:'var(--muted)',display:'flex',justifyContent:'space-between'}}>
+                  <span>{srcLabels[soil.et_source] ?? soil.et_source}</span>
+                  <span>Updated {soil.last_updated}</span>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+
+        {/* Skip toggle card */}
+        <div className="card ani">
+          <div className="card-title">⏭️ Schedule Control</div>
+          <div style={{marginBottom:'14px',fontSize:'.82rem',color:'var(--muted)',lineHeight:1.55}}>
+            Force-skip the <strong style={{color:'var(--text)'}}>next scheduled</strong> watering cycle without
+            changing the schedule. The flag is consumed automatically after the scheduler fires.
+          </div>
+
+          <div style={{
+            padding:'20px',border:'1px solid var(--border)',borderRadius:'var(--radius)',
+            background:skipNext?'var(--amber-dim)':'var(--surface2)',
+            borderColor:skipNext?'rgba(251,191,36,0.35)':'var(--border)',
+            transition:'all .3s',marginBottom:'14px',textAlign:'center',
+          }}>
+            <div style={{fontSize:'2.2rem',marginBottom:'8px'}}>{skipNext ? '⏭️' : '📅'}</div>
+            <div style={{fontWeight:700,fontSize:'1rem',color:skipNext?'var(--amber)':'var(--text)'}}>
+              {skipNext ? 'Next cycle SKIPPED' : 'Next cycle SCHEDULED'}
+            </div>
+            <div style={{fontSize:'.77rem',color:'var(--muted)',marginTop:'4px'}}>
+              {skipNext
+                ? 'Scheduler will skip the next run and clear this flag'
+                : 'Scheduler will run normally at the configured time'}
+            </div>
+          </div>
+
+          <button onClick={handleSkipToggle} style={{
+            width:'100%',padding:'13px',border:'none',borderRadius:'var(--radius-sm)',cursor:'pointer',
+            background:skipNext?'var(--amber-dim)':'var(--accent-dim)',
+            color:skipNext?'var(--amber)':'var(--accent)',
+            border:`1.5px solid ${skipNext?'rgba(251,191,36,0.35)':'rgba(52,211,153,0.35)'}`,
+            fontWeight:700,fontSize:'.9rem',transition:'all .2s',
+          }}>
+            {skipNext ? '✅ Clear skip — resume normal schedule' : '⏭️ Skip next scheduled cycle'}
+          </button>
+
+          <div className="div"/>
+
+          {/* Schedule editor + watchdog toggle */}
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px',marginBottom:'12px'}}>
+            <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'12px',border:'1px solid var(--border)'}}>
+              <div className="stat-lbl" style={{marginBottom:'8px'}}>Daily schedule</div>
+              <div style={{display:'flex',gap:'6px',alignItems:'center'}}>
+                <input type="time" defaultValue={scheduleTimeValue()} step="60"
+                  id="expert-time-input"
+                  style={{
+                    flex:1,padding:'6px 8px',border:'1px solid var(--border)',borderRadius:'6px',
+                    background:'var(--surface)',color:'var(--text)',fontFamily:'JetBrains Mono',fontSize:'.82rem',
+                  }}
+                />
+                <button onClick={() => saveSchedule(document.getElementById('expert-time-input').value)}
+                  style={{
+                    padding:'6px 10px',border:'1px solid rgba(52,211,153,.3)',borderRadius:'6px',
+                    background:'var(--accent-dim)',color:'var(--accent)',fontWeight:700,cursor:'pointer',fontSize:'.75rem',
+                  }}>Save</button>
+              </div>
+              <div style={{fontSize:'.65rem',color:'var(--muted)',marginTop:'4px'}}>Current: {scheduleTimeValue()}</div>
+            </div>
+
+            <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'12px',border:'1px solid var(--border)'}}>
+              <div className="stat-lbl" style={{marginBottom:'8px'}}>Watchdog</div>
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+                <div>
+                  <div style={{fontFamily:'JetBrains Mono',fontSize:'.88rem',fontWeight:600,
+                    color:decision?.watchdog_enabled?accent:'var(--muted)'}}>
+                    {decision?.watchdog_enabled ? 'Enabled' : 'Disabled'}
+                  </div>
+                  <div style={{fontSize:'.65rem',color:'var(--muted)',marginTop:'2px'}}>Emergency stop</div>
+                </div>
+                <label style={{position:'relative',display:'inline-block',width:'42px',height:'24px',cursor:'pointer'}}>
+                  <input type="checkbox" checked={decision?.watchdog_enabled ?? true}
+                    onChange={e => toggleWatchdog(e.target.checked)}
+                    style={{opacity:0,width:0,height:0}}/>
+                  <span style={{
+                    position:'absolute',inset:0,borderRadius:'12px',transition:'background .2s',
+                    background:decision?.watchdog_enabled?'rgba(52,211,153,.35)':'rgba(255,255,255,.1)',
+                    border:`1px solid ${decision?.watchdog_enabled?'rgba(52,211,153,.5)':'var(--border)'}`,
+                  }}>
+                    <span style={{
+                      position:'absolute',width:18,height:18,top:2,
+                      left:decision?.watchdog_enabled?'20px':'2px',
+                      borderRadius:'50%',background:decision?.watchdog_enabled?accent:'var(--muted)',
+                      transition:'left .2s,background .2s',
+                    }}/>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px',fontSize:'.72rem'}}>
+            <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'10px',border:'1px solid var(--border)'}}>
+              <div className="stat-lbl">Next scheduled</div>
+              <div style={{fontFamily:'JetBrains Mono',fontSize:'.88rem',fontWeight:600,marginTop:'3px',color:accent}}>
+                {scheduleTimeValue()} daily
+              </div>
+            </div>
+            <div style={{background:'var(--surface2)',borderRadius:'var(--radius-sm)',padding:'10px',border:'1px solid var(--border)'}}>
+              <div className="stat-lbl">Skip flag</div>
+              <div style={{fontFamily:'JetBrains Mono',fontSize:'.88rem',fontWeight:600,marginTop:'3px',color:skipNext?'var(--amber)':'var(--muted)'}}>
+                {skipNext ? 'SET' : 'CLEAR'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      </> /* end expert mode */}
+
+      {/* ═══ FOOTER ═══ */}
+      <div className="footer">
+        <span>AquaCtrl v1.0 · Jetson Orin Nano edge irrigation</span>
+        <span style={{display:'flex',alignItems:'center',gap:'8px'}}>
+          {loading ? <span className="spinner"/> : <span style={{color:'var(--accent)'}}>●</span>}
+          Auto-refresh every 5s
+        </span>
+        <span>Open-Meteo · FastAPI · ESP8266 · React 18</span>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
+{% endraw %}

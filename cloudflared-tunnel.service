@@ -1,0 +1,17 @@
+[Unit]
+Description=Cloudflare Tunnel for AquaCtrl
+After=network-online.target irrigation.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sama
+EnvironmentFile=-/home/sama/irrigation-server/.env.public
+ExecStart=/usr/bin/env cloudflared tunnel run --token ${CLOUDFLARED_TUNNEL_TOKEN}
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,46 @@
+2026-04-09 02:14:05,185 INFO app.db — DB initialised at /home/sama/irrigation-server/app/../data/irrigation.db
+2026-04-09 02:14:05,201 INFO app.esp_client — Startup: sending safety stop to ESP
+2026-04-09 02:14:05,322 INFO apscheduler.scheduler — Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-04-09 02:14:05,325 INFO apscheduler.scheduler — Added job "run_job" to job store "default"
+2026-04-09 02:14:05,325 INFO apscheduler.scheduler — Scheduler started
+2026-04-09 02:14:05,327 INFO app.scheduler — Scheduler started — daily job at 06:00
+2026-04-09 02:14:05,327 INFO app.main — Server started
+2026-04-09 02:14:13,427 INFO app.esp_client — Duration set to 60s on ESP
+2026-04-09 02:14:13,552 INFO app.esp_client — Watchdog armed for 90s
+2026-04-09 02:14:13,556 INFO app.esp_client — Watering started — watchdog armed for 90s
+2026-04-09 02:15:43,558 WARNING app.esp_client — Watchdog fired — sending emergency stop to ESP
+2026-04-09 02:27:13,146 INFO app.esp_client — Watering stopped
+2026-04-09 02:27:13,147 INFO app.main — Server shutdown
+2026-04-09 17:17:15,317 INFO app.db — DB initialised at /home/sama/irrigation-server/app/../data/irrigation.db
+2026-04-09 17:17:15,318 INFO app.esp_client — Cooldown file found but window already expired — starting fresh
+2026-04-09 17:17:15,318 INFO app.esp_client — Startup: sending safety stop to ESP
+2026-04-09 17:17:15,358 INFO apscheduler.scheduler — Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-04-09 17:17:15,360 INFO apscheduler.scheduler — Added job "run_job" to job store "default"
+2026-04-09 17:17:15,360 INFO apscheduler.scheduler — Scheduler started
+2026-04-09 17:17:15,362 INFO app.scheduler — Scheduler started — daily job at 06:00
+2026-04-09 17:17:15,362 INFO app.main — Server started
+2026-04-09 17:20:36,148 INFO app.esp_client — Duration set to 120s on ESP
+2026-04-09 17:20:36,613 INFO app.esp_client — Watchdog armed for 150s
+2026-04-09 17:20:36,615 INFO app.esp_client — Watering started — watchdog armed for 150s
+2026-04-09 17:23:06,615 WARNING app.esp_client — Watchdog fired — sending emergency stop to ESP
+2026-04-09 18:22:53,549 INFO app.esp_client — Duration set to 90s on ESP
+2026-04-09 18:22:53,579 INFO app.esp_client — Watchdog armed for 120s
+2026-04-09 18:22:53,580 INFO app.esp_client — Watering started — watchdog armed for 120s
+2026-04-09 18:24:53,580 WARNING app.esp_client — Watchdog fired — sending emergency stop to ESP
+2026-04-09 18:40:02,531 WARNING app.weather — get_weather: HTTP error — 429 Client Error: Too Many Requests for url: https://api.open-meteo.com/v1/forecast?latitude=12.09432&longitude=78.12948&current_weather=true
+2026-04-09 18:40:02,531 INFO app.weather — get_weather: serving stale cache (628s old)
+2026-04-09 18:40:03,288 WARNING app.weather — get_forecast: HTTP error — 429 Client Error: Too Many Requests for url: https://api.open-meteo.com/v1/forecast?latitude=12.09432&longitude=78.12948&hourly=precipitation,precipitation_probability&forecast_days=1
+2026-04-09 18:40:03,289 INFO app.weather — get_forecast: serving stale cache (634s old)
+2026-04-09 18:55:00,210 INFO app.esp_client — Duration set to 90s on ESP
+2026-04-09 18:55:00,243 INFO app.esp_client — Watchdog armed for 120s
+2026-04-09 18:55:00,245 INFO app.esp_client — Watering started — watchdog armed for 120s
+2026-04-09 18:55:10,246 INFO app.esp_client — Watchdog cancelled
+2026-04-09 18:55:10,276 INFO app.esp_client — Watering stopped
+2026-04-09 21:20:02,572 WARNING app.weather — get_weather: HTTP error — 429 Client Error: Too Many Requests for url: https://api.open-meteo.com/v1/forecast?latitude=12.09432&longitude=78.12948&current_weather=true
+2026-04-09 21:20:02,573 INFO app.weather — get_weather: serving stale cache (660s old)
+2026-04-09 21:20:03,657 WARNING app.weather — get_weather: HTTP error — 429 Client Error: Too Many Requests for url: https://api.open-meteo.com/v1/forecast?latitude=12.09432&longitude=78.12948&current_weather=true
+2026-04-09 21:20:03,658 INFO app.weather — get_weather: serving stale cache (661s old)
+2026-04-09 23:14:06,527 INFO app.esp_client — Duration set to 60s on ESP
+2026-04-09 23:14:06,551 INFO app.esp_client — Watchdog armed for 90s
+2026-04-09 23:14:06,551 INFO app.esp_client — Watering started — watchdog armed for 90s
+2026-04-09 23:15:36,553 WARNING app.esp_client — Watchdog fired — sending emergency stop to ESP

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Diagnostics — AquaCtrl</title>
+  <style>
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --border:   #30363d;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --accent:   #58a6ff;
+      --green:    #3fb950;
+      --yellow:   #d29922;
+      --red:      #f85149;
+      --radius:   12px;
+      --font:     'Segoe UI', system-ui, -apple-system, sans-serif;
+      --mono:     'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+      flex: 1;
+    }
+    header h1 span { color: var(--accent); }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: .85rem;
+      text-decoration: none;
+      cursor: pointer;
+      transition: color .2s, border-color .2s;
+    }
+    .back-btn:hover { color: var(--accent); border-color: var(--accent); }
+    .refresh-note {
+      font-size: .75rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    #last-updated {
+      font-size: .75rem;
+      color: var(--muted);
+    }
+
+    /* ── Layout ── */
+    .page { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 800px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card-title {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title svg { opacity: .6; }
+
+    /* ── Stat row ── */
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label { color: var(--muted); font-size: .88rem; }
+    .stat-val   { font-family: var(--mono); font-size: .9rem; font-weight: 600; }
+
+    /* ── Progress bar ── */
+    .bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .bar-track {
+      flex: 1;
+      background: var(--bg);
+      border-radius: 999px;
+      height: 8px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width .5s ease;
+    }
+    .bar-fill.warn  { background: var(--yellow); }
+    .bar-fill.crit  { background: var(--red); }
+    .bar-fill.green { background: var(--green); }
+    .bar-pct { font-family: var(--mono); font-size: .85rem; min-width: 40px; text-align: right; }
+
+    /* ── Service badge ── */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .badge-green  { background: rgba(63,185,80,.18); color: var(--green); }
+    .badge-yellow { background: rgba(210,153,34,.18); color: var(--yellow); }
+    .badge-red    { background: rgba(248,81,73,.18);  color: var(--red); }
+    .badge-grey   { background: rgba(139,148,158,.15); color: var(--muted); }
+
+    /* ── Temp chips ── */
+    .temp-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    .temp-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: var(--mono);
+      font-size: .88rem;
+    }
+    .temp-chip .tz-name { color: var(--muted); font-size: .75rem; margin-bottom: 2px; }
+    .temp-chip .tz-val  { color: var(--text); font-weight: 700; }
+    .temp-chip.hot .tz-val  { color: var(--red); }
+    .temp-chip.warm .tz-val { color: var(--yellow); }
+    .temp-chip.ok .tz-val   { color: var(--green); }
+
+    /* ── Log viewer ── */
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: .78rem;
+      line-height: 1.6;
+      margin-top: 4px;
+    }
+    .log-line { white-space: pre-wrap; word-break: break-all; }
+    .log-line.err  { color: var(--red); }
+    .log-line.warn { color: var(--yellow); }
+    .log-line.info { color: var(--muted); }
+    .log-line.info strong { color: var(--accent); }
+
+    /* ── Skeleton ── */
+    .skel {
+      background: linear-gradient(90deg, var(--border) 25%, var(--surface) 50%, var(--border) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 4px;
+      height: 14px;
+      width: 80px;
+      display: inline-block;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* ── Error alert ── */
+    .alert {
+      background: rgba(248,81,73,.12);
+      border: 1px solid rgba(248,81,73,.35);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--red);
+      font-size: .88rem;
+      margin-bottom: 16px;
+    }
+
+    .section-gap { margin-top: 16px; }
+    .full-width { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="back-btn" href="/dashboard">← Dashboard</a>
+  <h1><span>AquaCtrl</span> — System Diagnostics</h1>
+  <span class="refresh-note">auto-refresh 15s</span>
+  <span id="last-updated">—</span>
+</header>
+
+<div class="page">
+  <div id="error-banner" style="display:none" class="alert"></div>
+
+  <!-- Row 1: Service + Uptime + Platform -->
+  <div class="grid-3">
+    <!-- Service Status -->
+    <div class="card" id="card-service">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm0 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>
+        Service
+      </div>
+      <div id="svc-status">
+        <div class="stat-row"><span class="stat-label">State</span><span class="skel"></span></div>
+        <div class="stat-row"><span class="stat-label">PID</span><span class="skel"></span></div>
+        <div class="stat-row"><span class="stat-label">Started</span><span class="skel"></span></div>
+        <div class="stat-row"><span class="stat-label">Unit file</span><span class="skel"></span></div>
+      </div>
+    </div>
+
+    <!-- Uptime -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/></svg>
+        Uptime
+      </div>
+      <div id="uptime-content">
+        <div class="stat-row"><span class="stat-label">System uptime</span><span class="skel"></span></div>
+        <div class="stat-row"><span class="stat-label">Hostname</span><span class="skel"></span></div>
+      </div>
+    </div>
+
+    <!-- Platform -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/><path d="M6 11.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/></svg>
+        Platform
+      </div>
+      <div id="platform-content">
+        <div class="stat-row"><span class="stat-label">OS</span><span class="skel"></span></div>
+        <div class="stat-row"><span class="stat-label">Arch</span><span class="skel"></span></div>
+        <div class="stat-row"><span class="stat-label">Python</span><span class="skel"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2: CPU + RAM + Disk -->
+  <div class="grid-3 section-gap">
+    <!-- CPU -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M5 0a.5.5 0 0 1 .5.5V2h1V.5a.5.5 0 0 1 1 0V2h1V.5a.5.5 0 0 1 1 0V2h1V.5a.5.5 0 0 1 1 0V2A2.5 2.5 0 0 1 14 4.5h1.5a.5.5 0 0 1 0 1H14v1h1.5a.5.5 0 0 1 0 1H14v1h1.5a.5.5 0 0 1 0 1H14v1h1.5a.5.5 0 0 1 0 1H14a2.5 2.5 0 0 1-2.5 2.5v1.5a.5.5 0 0 1-1 0V14h-1v1.5a.5.5 0 0 1-1 0V14h-1v1.5a.5.5 0 0 1-1 0V14h-1v1.5a.5.5 0 0 1-1 0V14A2.5 2.5 0 0 1 2 11.5H.5a.5.5 0 0 1 0-1H2v-1H.5a.5.5 0 0 1 0-1H2v-1H.5a.5.5 0 0 1 0-1H2v-1H.5a.5.5 0 0 1 0-1H2A2.5 2.5 0 0 1 4.5 2V.5A.5.5 0 0 1 5 0zm-.5 3A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 11.5 3h-7zM5 6.5A1.5 1.5 0 0 1 6.5 5h3A1.5 1.5 0 0 1 11 6.5v3A1.5 1.5 0 0 1 9.5 11h-3A1.5 1.5 0 0 1 5 9.5v-3z"/></svg>
+        CPU
+      </div>
+      <div id="cpu-content">
+        <div class="stat-row"><span class="stat-label">Cores</span><span class="skel"></span></div>
+        <div style="margin-top:10px">
+          <div class="stat-label" style="margin-bottom:4px">Load 1m</div>
+          <div class="bar-wrap"><div class="bar-track"><div class="bar-fill" id="bar-cpu1" style="width:0%"></div></div><span class="bar-pct" id="pct-cpu1">—</span></div>
+          <div class="stat-label" style="margin-bottom:4px;margin-top:8px">Load 5m</div>
+          <div class="bar-wrap"><div class="bar-track"><div class="bar-fill" id="bar-cpu5" style="width:0%"></div></div><span class="bar-pct" id="pct-cpu5">—</span></div>
+          <div class="stat-label" style="margin-bottom:4px;margin-top:8px">Load 15m</div>
+          <div class="bar-wrap"><div class="bar-track"><div class="bar-fill" id="bar-cpu15" style="width:0%"></div></div><span class="bar-pct" id="pct-cpu15">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Memory -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1 3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h4.586a1 1 0 0 0 .707-.293l.353-.353a.5.5 0 0 1 .708 0l.353.353a1 1 0 0 0 .707.293H15a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H1zm.5 1h13a.5.5 0 0 1 .5.5V12a.5.5 0 0 1-.5.5H9.914l-.353-.354a1.5 1.5 0 0 0-2.122 0l-.353.354H1.5a.5.5 0 0 1-.5-.5V4.5A.5.5 0 0 1 1.5 4z"/></svg>
+        Memory
+      </div>
+      <div id="mem-content">
+        <div class="stat-row"><span class="stat-label">Total</span><span class="stat-val skel" id="mem-total"></span></div>
+        <div class="stat-row"><span class="stat-label">Used</span><span class="stat-val skel" id="mem-used"></span></div>
+        <div class="stat-row"><span class="stat-label">Available</span><span class="stat-val skel" id="mem-avail"></span></div>
+        <div style="margin-top:10px">
+          <div class="stat-label" style="margin-bottom:4px">RAM usage</div>
+          <div class="bar-wrap">
+            <div class="bar-track"><div class="bar-fill" id="bar-mem" style="width:0%"></div></div>
+            <span class="bar-pct" id="pct-mem">—</span>
+          </div>
+          <div class="stat-label" style="margin-bottom:4px;margin-top:12px">Swap</div>
+          <div class="bar-wrap">
+            <div class="bar-track"><div class="bar-fill green" id="bar-swap" style="width:0%"></div></div>
+            <span class="bar-pct" id="pct-swap">—</span>
+          </div>
+        </div>
+        <div class="stat-row" style="margin-top:8px"><span class="stat-label">Process RSS</span><span class="stat-val" id="proc-rss">—</span></div>
+        <div class="stat-row"><span class="stat-label">Threads</span><span class="stat-val" id="proc-threads">—</span></div>
+      </div>
+    </div>
+
+    <!-- Disk -->
+    <div class="card">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1 8a7 7 0 1 0 14 0A7 7 0 0 0 1 8zm15 0A8 8 0 1 1 0 8a8 8 0 0 1 16 0zm-4.5-.5a.5.5 0 0 1 0 1H5.707l2.147 2.146a.5.5 0 0 1-.708.708l-3-3a.5.5 0 0 1 0-.708l3-3a.5.5 0 1 1 .708.708L5.707 7.5H11.5z"/></svg>
+        Disk
+      </div>
+      <div id="disk-content">
+        <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Root ( / )</div>
+        <div class="stat-row"><span class="stat-label">Total</span><span class="stat-val" id="disk-root-total">—</span></div>
+        <div class="stat-row"><span class="stat-label">Used</span><span class="stat-val" id="disk-root-used">—</span></div>
+        <div class="stat-row"><span class="stat-label">Free</span><span class="stat-val" id="disk-root-free">—</span></div>
+        <div style="margin-top:8px">
+          <div class="bar-wrap">
+            <div class="bar-track"><div class="bar-fill" id="bar-disk-root" style="width:0%"></div></div>
+            <span class="bar-pct" id="pct-disk-root">—</span>
+          </div>
+        </div>
+        <div style="font-size:.8rem;color:var(--muted);margin:14px 0 8px">App directory</div>
+        <div class="stat-row"><span class="stat-label">Free</span><span class="stat-val" id="disk-app-free">—</span></div>
+        <div style="margin-top:8px">
+          <div class="bar-wrap">
+            <div class="bar-track"><div class="bar-fill" id="bar-disk-app" style="width:0%"></div></div>
+            <span class="bar-pct" id="pct-disk-app">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 3: Temperatures (full width) -->
+  <div class="section-gap">
+    <div class="card">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 12.5a1.5 1.5 0 1 1-2-1.415V6.5a.5.5 0 0 1 1 0v4.585a1.5 1.5 0 0 1 1 1.415z"/><path d="M5.5 2.5a2.5 2.5 0 0 1 5 0v7.55a3.5 3.5 0 1 1-5 0V2.5zM8 1a1.5 1.5 0 0 0-1.5 1.5v7.987l-.167.15a2.5 2.5 0 1 0 3.333 0l-.166-.15V2.5A1.5 1.5 0 0 0 8 1z"/></svg>
+        Thermal Zones
+      </div>
+      <div id="temp-content">
+        <div class="temp-list">
+          <div class="temp-chip"><div class="tz-name">loading…</div><div class="tz-val"><span class="skel"></span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 4: Logs (full width) -->
+  <div class="section-gap">
+    <div class="card">
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M5 4a.5.5 0 0 0 0 1h6a.5.5 0 0 0 0-1H5zm-.5 2.5A.5.5 0 0 1 5 6h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5zM5 8a.5.5 0 0 0 0 1h6a.5.5 0 0 0 0-1H5zm0 2a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1H5z"/><path d="M2 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2zm10-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1z"/></svg>
+        Log Tail — last 80 lines
+        <button id="btn-scroll-bottom" onclick="scrollLogs()" style="margin-left:auto;background:var(--bg);border:1px solid var(--border);color:var(--muted);padding:3px 10px;border-radius:6px;font-size:.75rem;cursor:pointer;">↓ bottom</button>
+      </div>
+      <div class="log-box" id="log-box">
+        <span class="log-line info" style="color:var(--muted)">Loading…</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  function fmt(bytes) {
+    if (bytes == null) return '—';
+    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + ' GB';
+    if (bytes >= 1048576)    return (bytes / 1048576).toFixed(0)    + ' MB';
+    return (bytes / 1024).toFixed(0) + ' KB';
+  }
+
+  function barClass(pct) {
+    if (pct >= 90) return 'crit';
+    if (pct >= 70) return 'warn';
+    return '';
+  }
+
+  function setBar(barId, pctId, pct) {
+    const bar = document.getElementById(barId);
+    const lbl = document.getElementById(pctId);
+    if (!bar || !lbl) return;
+    const p = Math.min(100, pct || 0);
+    bar.style.width = p + '%';
+    bar.className = 'bar-fill ' + barClass(p);
+    lbl.textContent = p.toFixed(1) + '%';
+  }
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val ?? '—';
+  }
+
+  function badge(status) {
+    if (!status) return '<span class="badge badge-grey">unknown</span>';
+    const s = status.toLowerCase();
+    if (s === 'active' || s === 'running') return `<span class="badge badge-green">${status}</span>`;
+    if (s === 'activating' || s === 'reloading') return `<span class="badge badge-yellow">${status}</span>`;
+    if (s === 'inactive' || s === 'failed') return `<span class="badge badge-red">${status}</span>`;
+    return `<span class="badge badge-grey">${status}</span>`;
+  }
+
+  function statRow(label, val) {
+    return `<div class="stat-row"><span class="stat-label">${label}</span><span class="stat-val">${val ?? '—'}</span></div>`;
+  }
+
+  function scrollLogs() {
+    const box = document.getElementById('log-box');
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  // ── Log rendering ─────────────────────────────────────────────────────────
+
+  function classifyLine(line) {
+    const l = line.toLowerCase();
+    if (l.includes(' error') || l.includes('traceback') || l.includes('exception')) return 'err';
+    if (l.includes(' warning') || l.includes(' warn')) return 'warn';
+    return 'info';
+  }
+
+  function renderLogs(lines) {
+    const box = document.getElementById('log-box');
+    if (!lines || lines.length === 0) {
+      box.innerHTML = '<span class="log-line info" style="color:var(--muted)">No log entries found.</span>';
+      return;
+    }
+    const html = lines.map(line => {
+      const cls = classifyLine(line);
+      // Highlight timestamps and log levels
+      const escaped = line
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const highlighted = escaped
+        .replace(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d+)/, '<span style="color:var(--muted)">$1</span>')
+        .replace(/ (INFO) /, ' <strong style="color:var(--accent)">INFO</strong> ')
+        .replace(/ (WARNING) /, ' <strong style="color:var(--yellow)">WARNING</strong> ')
+        .replace(/ (ERROR) /, ' <strong style="color:var(--red)">ERROR</strong> ');
+      return `<div class="log-line ${cls}">${highlighted}</div>`;
+    }).join('');
+    const wasAtBottom = box.scrollHeight - box.scrollTop <= box.clientHeight + 40;
+    box.innerHTML = html;
+    if (wasAtBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  function renderSystem(data) {
+    const sys = data.system;
+    const svc = data.service;
+
+    // Service
+    document.getElementById('svc-status').innerHTML =
+      statRow('State', badge(svc.status) + (svc.substatus ? ` <span style="color:var(--muted);font-size:.8rem">(${svc.substatus})</span>` : '')) +
+      statRow('PID', svc.pid || (svc.available ? '—' : 'N/A')) +
+      statRow('Started', svc.started_at ? svc.started_at.replace('Thu ', '').replace('Wed ', '').replace('Tue ', '').replace('Mon ', '').replace('Fri ', '').replace('Sat ', '').replace('Sun ', '') : '—') +
+      statRow('Unit file', svc.unit_file_state || '—');
+
+    // Uptime
+    document.getElementById('uptime-content').innerHTML =
+      statRow('System uptime', sys.uptime_human) +
+      statRow('Hostname', sys.hostname);
+
+    // Platform
+    document.getElementById('platform-content').innerHTML =
+      statRow('OS', `${sys.platform.system} ${sys.platform.release}`) +
+      statRow('Arch', sys.platform.machine) +
+      statRow('Python', sys.platform.python);
+
+    // CPU
+    const cpu = sys.cpu;
+    document.getElementById('cpu-content').innerHTML = `
+      <div class="stat-row"><span class="stat-label">Cores</span><span class="stat-val">${cpu.count}</span></div>
+      <div style="margin-top:10px">
+        <div class="stat-label" style="margin-bottom:4px">Load 1m <span style="color:var(--muted);font-size:.78rem">(${cpu.load_1m})</span></div>
+        <div class="bar-wrap"><div class="bar-track"><div class="bar-fill ${barClass(cpu.load_ratio_1m)}" style="width:${Math.min(100,cpu.load_ratio_1m)}%"></div></div><span class="bar-pct">${cpu.load_ratio_1m}%</span></div>
+        <div class="stat-label" style="margin-bottom:4px;margin-top:8px">Load 5m <span style="color:var(--muted);font-size:.78rem">(${cpu.load_5m})</span></div>
+        <div class="bar-wrap"><div class="bar-track"><div class="bar-fill ${barClass(cpu.load_ratio_5m)}" style="width:${Math.min(100,cpu.load_ratio_5m)}%"></div></div><span class="bar-pct">${cpu.load_ratio_5m}%</span></div>
+        <div class="stat-label" style="margin-bottom:4px;margin-top:8px">Load 15m <span style="color:var(--muted);font-size:.78rem">(${cpu.load_15m})</span></div>
+        <div class="bar-wrap"><div class="bar-track"><div class="bar-fill ${barClass(cpu.load_ratio_15m)}" style="width:${Math.min(100,cpu.load_ratio_15m)}%"></div></div><span class="bar-pct">${cpu.load_ratio_15m}%</span></div>
+      </div>
+    `;
+
+    // Memory
+    const mem = sys.memory;
+    const memPct = mem.used_percent || 0;
+    const swapPct = mem.swap_used_percent || 0;
+    document.getElementById('mem-total').textContent    = fmt(mem.total_bytes);
+    document.getElementById('mem-used').textContent     = fmt(mem.used_bytes);
+    document.getElementById('mem-avail').textContent    = fmt(mem.available_bytes);
+    setBar('bar-mem', 'pct-mem', memPct);
+    setBar('bar-swap', 'pct-swap', swapPct);
+    document.getElementById('proc-rss').textContent     = fmt(sys.process.vmrss_bytes);
+    document.getElementById('proc-threads').textContent = sys.process.threads || '—';
+
+    // Disk
+    const dr = sys.disk.root;
+    const da = sys.disk.app;
+    if (dr) {
+      document.getElementById('disk-root-total').textContent = fmt(dr.total_bytes);
+      document.getElementById('disk-root-used').textContent  = fmt(dr.used_bytes);
+      document.getElementById('disk-root-free').textContent  = fmt(dr.free_bytes);
+      setBar('bar-disk-root', 'pct-disk-root', dr.used_percent);
+    }
+    if (da) {
+      document.getElementById('disk-app-free').textContent = fmt(da.free_bytes);
+      setBar('bar-disk-app', 'pct-disk-app', da.used_percent);
+    }
+
+    // Temperatures
+    const temps = sys.temperatures || [];
+    if (temps.length === 0) {
+      document.getElementById('temp-content').innerHTML = '<span style="color:var(--muted);font-size:.88rem">No thermal sensors available on this system.</span>';
+    } else {
+      const chips = temps.map(t => {
+        const c = t.celsius;
+        const cls = c >= 75 ? 'hot' : c >= 55 ? 'warm' : 'ok';
+        return `<div class="temp-chip ${cls}"><div class="tz-name">${t.name}</div><div class="tz-val">${c.toFixed(1)}°C</div></div>`;
+      }).join('');
+      document.getElementById('temp-content').innerHTML = `<div class="temp-list">${chips}</div>`;
+    }
+
+    // Timestamp
+    const now = new Date();
+    document.getElementById('last-updated').textContent =
+      'Updated ' + now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }
+
+  // ── Fetch ─────────────────────────────────────────────────────────────────
+
+  async function fetchAll() {
+    const errBanner = document.getElementById('error-banner');
+    try {
+      const [sysResp, logResp] = await Promise.all([
+        fetch('/api/system'),
+        fetch('/api/logs?lines=80'),
+      ]);
+
+      if (!sysResp.ok) throw new Error(`/api/system returned ${sysResp.status}`);
+      const sysData = await sysResp.json();
+      renderSystem(sysData);
+      errBanner.style.display = 'none';
+
+      if (logResp.ok) {
+        const logData = await logResp.json();
+        renderLogs(logData.lines || []);
+      }
+    } catch (err) {
+      errBanner.textContent = 'Failed to fetch system data: ' + err.message;
+      errBanner.style.display = 'block';
+    }
+  }
+
+  // Initial load + auto-refresh
+  fetchAll();
+  setInterval(fetchAll, 15000);
+
+  // Scroll logs to bottom on first load after slight delay
+  setTimeout(scrollLogs, 800);
+</script>
+
+</body>
+</html>
